@@ -1,0 +1,38 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: #f1f5f9;
+}
+
+/* Le layout principal : sidebar + contenu */
+.dashboard-layout, .app-layout, .main-layout {
+  display: flex !important;
+  width: 100vw !important;
+  min-height: 100vh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* La barre de gauche */
+.sidebar {
+  width: 260px !important;
+  min-width: 260px !important;
+  min-height: 100vh;
+}
+
+/* Le contenu à droite */
+.main-content, .content, .dashboard-content {
+  flex: 1 !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 24px !important;
+}
