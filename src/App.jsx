@@ -1,16 +1,42 @@
 import { useState, useEffect } from 'react';
 
-const API = "http://localhost/api_elections";
+// ===== MODE DEMO - SANS APACHE - TOUT EN localStorage =====
+const load = (key, def) => {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
+};
+const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+const nid = () => Date.now().toString() + Math.floor(Math.random() * 1000);
+
+const DEFAULT_ADMINS = [
+  { id: "1", nom: "Super Admin", email: "admin@tchad.td", motdepasse: "admin123", role: "super_admin", bureau_id: "", question: "Quel est le nom de ta ville ?", reponse: "goz beida" }
+];
+const DEFAULT_BUREAUX = [
+  { id: "1", nom: "Goz Beïda Centre", region: "Sila", departement: "Kimiti", chef_bureau: "Chef Goz Beida", adresse: "Centre ville" }
+];
+const DEFAULT_CANDIDATS = [
+  { id: "1", nom: "DÉBY", prenom: "Mahamat", parti: "MPS", programme: "Paix et développement" },
+  { id: "2", nom: "KABO", prenom: "Succès", parti: "Les Transformateurs", programme: "Changement et jeunesse" }
+];
+const DEFAULT_ELECTIONS = [
+  { id: "1", titre: "Législatives 2026", type: "Législative", date_election: "2026-12-22", statut: "en_cours" }
+];
 
 export default function App() {
   const [admin, setAdmin] = useState(() => JSON.parse(localStorage.getItem("admin") || "null"));
   const [page, setPage] = useState("dashboard");
-  const [electeurs, setElecteurs] = useState([]);
-  const [bureaux, setBureaux] = useState([]);
-  const [candidats, setCandidats] = useState([]);
-  const [elections, setElections] = useState([]);
-  const [votes, setVotes] = useState([]);
-  const [admins, setAdmins] = useState([]);
+  const [electeurs, setElecteurs] = useState(() => load("demo_electeurs", []));
+  const [bureaux, setBureaux] = useState(() => load("demo_bureaux", DEFAULT_BUREAUX));
+  const [candidats, setCandidats] = useState(() => load("demo_candidats", DEFAULT_CANDIDATS));
+  const [elections, setElections] = useState(() => load("demo_elections", DEFAULT_ELECTIONS));
+  const [votes, setVotes] = useState(() => load("demo_votes", []));
+  const [admins, setAdmins] = useState(() => load("demo_admins", DEFAULT_ADMINS));
+
+  useEffect(() => { save("demo_electeurs", electeurs); }, [electeurs]);
+  useEffect(() => { save("demo_bureaux", bureaux); }, [bureaux]);
+  useEffect(() => { save("demo_candidats", candidats); }, [candidats]);
+  useEffect(() => { save("demo_elections", elections); }, [elections]);
+  useEffect(() => { save("demo_votes", votes); }, [votes]);
+  useEffect(() => { save("demo_admins", admins); }, [admins]);
 
   const isSuperAdmin = admin && (admin.role === "super_admin" || admin.email === "admin@tchad.td");
   const isChef = admin && admin.role === "chef_bureau";
@@ -28,92 +54,92 @@ export default function App() {
   const [question, setQuestion] = useState(""); const [reponse, setReponse] = useState(""); const [newPass, setNewPass] = useState("");
   const [acteVote, setActeVote] = useState(""); const [candidatVote, setCandidatVote] = useState(""); const [msgVote, setMsgVote] = useState("");
 
-  // ===== NOUVEAU : CREER SON COMPTE SOI-MEME =====
   const [showRegister, setShowRegister] = useState(false);
   const [reg, setReg] = useState({ nom: "", email: "", motdepasse: "", bureau_id: "", question: "Quel est le nom de ta ville ?", reponse: "" });
 
-  const registerAdmin = async () => {
+  const registerAdmin = () => {
     if (!reg.nom || !reg.email || !reg.motdepasse) return alert("Remplis Nom, Email et Mot de passe");
     if (!reg.reponse) return alert("Mets une Réponse secrète !");
-    try {
-      const r = await fetch(`${API}/auth.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "register", ...reg }) }).then(r => r.json());
-      if (r.ok) { alert("Compte créé ! Connecte-toi maintenant"); setShowRegister(false); setReg({ nom: "", email: "", motdepasse: "", bureau_id: "", question: "Quel est le nom de ta ville ?", reponse: "" }); }
-      else alert(r.msg || "Erreur");
-    } catch { alert("Erreur connexion API - Vérifie que Apache est lancé"); }
-  };
-  // ===== FIN NOUVEAU =====
-
-  const loadAll = async () => {
-    const e = await fetch(`${API}/electeurs.php`).then(r => r.json()).catch(() => []);
-    const b = await fetch(`${API}/bureaux.php`).then(r => r.json()).catch(() => []);
-    const c = await fetch(`${API}/candidats.php`).then(r => r.json()).catch(() => []);
-    const el = await fetch(`${API}/elections.php`).then(r => r.json()).catch(() => []);
-    const v = await fetch(`${API}/votes.php`).then(r => r.json()).catch(() => []);
-    const a = await fetch(`${API}/admins.php`).then(r => r.json()).catch(() => []);
-    setElecteurs(e); setBureaux(b); setCandidats(c); setElections(el); setVotes(v); setAdmins(a);
-  };
-  useEffect(() => { loadAll(); }, []);
-
-  const login = async () => {
-    const r = await fetch(`${API}/auth.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "login", email, motdepasse: pass }) }).then(r => r.json());
-    if (r.ok) { localStorage.setItem("admin", JSON.stringify(r.admin)); setAdmin(r.admin); }
-    else alert(r.msg);
-  };
-  const askForgot = async () => {
-    const r = await fetch(`${API}/auth.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "forgot", email }) }).then(r => r.json());
-    if (r.ok) setQuestion(r.question); else alert(r.msg);
-  };
-  const doReset = async () => {
-    const r = await fetch(`${API}/auth.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset", email, reponse, newpass: newPass }) }).then(r => r.json());
-    if (r.ok) { alert("Mot de passe changé !"); setShowForgot(false); setQuestion(""); } else alert(r.msg);
+    if (admins.find(a => a.email.toLowerCase() === reg.email.toLowerCase())) return alert("Cet email existe déjà !");
+    const nouveau = { id: nid(), nom: reg.nom, email: reg.email, motdepasse: reg.motdepasse, bureau_id: reg.bureau_id, question: reg.question, reponse: reg.reponse, role: reg.bureau_id ? "chef_bureau" : "super_admin" };
+    setAdmins([...admins, nouveau]);
+    alert("Compte créé ! Connecte-toi maintenant");
+    setShowRegister(false);
+    setReg({ nom: "", email: "", motdepasse: "", bureau_id: "", question: "Quel est le nom de ta ville ?", reponse: "" });
   };
 
-  const addElecteur = async () => {
+  const login = () => {
+    const found = admins.find(a => a.email.toLowerCase() === email.trim().toLowerCase() && a.motdepasse === pass);
+    if (found) { localStorage.setItem("admin", JSON.stringify(found)); setAdmin(found); }
+    else alert("Email ou mot de passe incorrect");
+  };
+  const askForgot = () => {
+    const found = admins.find(a => a.email.toLowerCase() === email.trim().toLowerCase());
+    if (found) setQuestion(found.question || "Quel est le nom de ta ville ?"); else alert("Email introuvable");
+  };
+  const doReset = () => {
+    const found = admins.find(a => a.email.toLowerCase() === email.trim().toLowerCase());
+    if (!found) return alert("Email introuvable");
+    if ((found.reponse || "").toLowerCase().trim() !== reponse.toLowerCase().trim()) return alert("Réponse secrète incorrecte");
+    setAdmins(admins.map(a => a.id === found.id ? { ...a, motdepasse: newPass } : a));
+    alert("Mot de passe changé !"); setShowForgot(false); setQuestion("");
+  };
+
+  const addElecteur = () => {
     if (!form.nom || !form.acteNaissance) return alert("Nom et N° Acte obligatoires");
     const dataToSend = isChef ? { ...form, bureau_id: admin.bureau_id } : form;
-    await fetch(`${API}/electeurs.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...dataToSend, empreinte: "EMPREINTE_" + dataToSend.acteNaissance }) });
-    setForm({ nom: "", prenom: "", dateNaissance: "", lieuNaissance: "", acteNaissance: "", telephone: "", bureau_id: "" }); loadAll(); alert("Électeur ajouté");
+    if (electeurs.find(e => e.acteNaissance === dataToSend.acteNaissance)) return alert("Cet acte existe déjà !");
+    setElecteurs([...electeurs, { id: nid(), ...dataToSend, empreinte: "EMPREINTE_" + dataToSend.acteNaissance, a_vote: 0 }]);
+    setForm({ nom: "", prenom: "", dateNaissance: "", lieuNaissance: "", acteNaissance: "", telephone: "", bureau_id: "" });
+    alert("Électeur ajouté");
   };
 
-  const supprimerElecteur = async (e) => {
+  const supprimerElecteur = (e) => {
     if (isChef && e.bureau_id != admin.bureau_id) return alert("Tu ne peux supprimer que les électeurs de TON bureau !");
     if (!confirm(`Supprimer ${e.prenom} ${e.nom} ? ${e.a_vote == 1 ? "ATTENTION : Il a déjà voté, son vote sera aussi supprimé !" : ""}`)) return;
-    await fetch(`${API}/electeurs.php?id=${e.id}`, { method: "DELETE" });
-    loadAll();
+    setElecteurs(electeurs.filter(x => x.id !== e.id));
+    setVotes(votes.filter(v => v.acteNaissance !== e.acteNaissance));
   };
 
-  const supprimerCandidat = async (id) => {
+  const supprimerCandidat = (id) => {
     if (!isSuperAdmin) return alert("Seul le Super Admin peut supprimer un candidat !");
     if (!confirm("Supprimer ce candidat ?")) return;
-    await fetch(`${API}/candidats.php?id=${id}`, { method: "DELETE" }); loadAll();
+    setCandidats(candidats.filter(c => c.id !== id));
   };
 
-  const supprimerBureau = async (id) => {
+  const supprimerBureau = (id) => {
     if (!isSuperAdmin) return alert("Seul le Super Admin peut supprimer un bureau !");
     if (!confirm("Supprimer ce bureau ?")) return;
-    await fetch(`${API}/bureaux.php?id=${id}`, { method: "DELETE" }); loadAll();
+    setBureaux(bureaux.filter(b => b.id !== id));
   };
 
-  const creerChef = async () => {
-    if (!adminForm.nom || !adminForm.email || !adminForm.motdepasse || !adminForm.bureau_id) return alert("Tous les champs sont obligatoires - Vérifie surtout le BUREAU. Si la liste des bureaux est vide, crée d'abord un bureau dans Bureaux !");
+  const creerChef = () => {
+    if (!adminForm.nom || !adminForm.email || !adminForm.motdepasse || !adminForm.bureau_id) return alert("Tous les champs sont obligatoires - Vérifie surtout le BUREAU.");
     if (!adminForm.reponse) return alert("Mets aussi une Réponse secrète !");
-    try {
-      const r = await fetch(`${API}/admins.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...adminForm, role: "chef_bureau" }) }).then(r => r.json());
-      if (r.ok) { alert("Chef de bureau créé !"); setAdminForm({ nom: "", email: "", motdepasse: "", bureau_id: "", question: "Quel est le nom de ta ville ?", reponse: "" }); loadAll(); }
-      else alert("Erreur serveur : " + (r.msg || "Vérifie admins.php"));
-    } catch (err) { alert("Erreur connexion API - Vérifie que Apache est lancé et que /api_elections existe"); }
+    if (admins.find(a => a.email.toLowerCase() === adminForm.email.toLowerCase())) return alert("Cet email existe déjà !");
+    setAdmins([...admins, { id: nid(), ...adminForm, role: "chef_bureau" }]);
+    alert("Chef de bureau créé !");
+    setAdminForm({ nom: "", email: "", motdepasse: "", bureau_id: "", question: "Quel est le nom de ta ville ?", reponse: "" });
   };
 
-  const supprimerAdmin = async (id, emailAdmin) => {
+  const supprimerAdmin = (id, emailAdmin) => {
     if (emailAdmin === "admin@tchad.td") return alert("On ne peut pas supprimer le Super Admin !");
     if (!confirm("Supprimer ce chef de bureau ?")) return;
-    await fetch(`${API}/admins.php?id=${id}`, { method: "DELETE" }); loadAll();
+    setAdmins(admins.filter(a => a.id !== id));
   };
 
-  const voter = async () => {
-    const r = await fetch(`${API}/votes.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acteNaissance: acteVote, candidat_id: candidatVote }) }).then(r => r.json());
-    setMsgVote(r.ok ? "✅ Vote enregistré, merci !" : "❌ " + r.msg); loadAll();
+  const voter = () => {
+    const elec = electeurs.find(e => e.acteNaissance.trim() === acteVote.trim());
+    if (!elec) return setMsgVote("❌ Acte introuvable - Demande à l'admin de t'inscrire d'abord");
+    if (elec.a_vote == 1) return setMsgVote("❌ Tu as déjà voté !");
+    if (!candidatVote) return setMsgVote("❌ Choisis un candidat");
+    setVotes([...votes, { id: nid(), acteNaissance: acteVote.trim(), candidat_id: candidatVote }]);
+    setElecteurs(electeurs.map(e => e.id === elec.id ? { ...e, a_vote: 1 } : e));
+    setMsgVote("✅ Vote enregistré, merci !");
   };
+
+  const voixPour = (cid) => votes.filter(v => v.candidat_id == cid).length;
+  const totalVotes = votes.length;
 
   if (page === "voter-public") return (
     <div style={{ maxWidth: 500, margin: "40px auto", padding: 20, background: "white", borderRadius: 12 }}>
@@ -145,7 +171,6 @@ export default function App() {
         <p style={{ fontSize: 12, color: "#666" }}>Test : admin@tchad.td / admin123</p>
       </> : null}
 
-      {/* ===== NOUVEAU : FORMULAIRE CREER COMPTE ===== */}
       {showRegister && !showForgot ? <>
         <h3>🆕 Créer mon compte Admin</h3>
         <input placeholder="Nom complet" value={reg.nom} onChange={e => setReg({ ...reg, nom: e.target.value })} style={inp} />
@@ -159,7 +184,6 @@ export default function App() {
         <button onClick={registerAdmin} style={{ ...btn, background: "green" }}>CRÉER MON COMPTE</button>
         <p onClick={() => setShowRegister(false)} style={{ color: "blue", cursor: "pointer" }}>← Déjà un compte ? Se connecter</p>
       </> : null}
-      {/* ===== FIN NOUVEAU ===== */}
 
       {showForgot ? <>
         <input placeholder="Ton email" value={email} onChange={e => setEmail(e.target.value)} style={inp} />
@@ -191,7 +215,7 @@ export default function App() {
         </p>
         {!isSuperAdmin && <p style={{ fontSize: 11 }}>Bureau : {bureaux.find(b => b.id == admin.bureau_id)?.nom || admin.bureau_id}</p>}
         {menu.map(p => (
-          <div key={p} onClick={() => { console.log("Clic menu:", p); setPage(p); }} style={{ padding: 12, cursor: "pointer", background: page === p ? "#2563eb" : "transparent", borderRadius: 8, marginBottom: 5, textTransform: "capitalize", fontWeight: page === p ? "bold" : "normal" }}>{p === "dashboard" ? "🏠 Tableau de bord" : p === "admins" ? "👥 Administrateurs" : p}</div>
+          <div key={p} onClick={() => { setPage(p); }} style={{ padding: 12, cursor: "pointer", background: page === p ? "#2563eb" : "transparent", borderRadius: 8, marginBottom: 5, textTransform: "capitalize", fontWeight: page === p ? "bold" : "normal" }}>{p === "dashboard" ? "🏠 Tableau de bord" : p === "admins" ? "👥 Administrateurs" : p}</div>
         ))}
         <button onClick={() => setPage("voter-public")} style={{ ...btn, background: "green", marginTop: 20 }}>🗳️ Page Voter</button>
         <button onClick={() => { localStorage.removeItem("admin"); setAdmin(null); }} style={{ ...btn, background: "red", marginTop: 10 }}>Déconnexion</button>
@@ -201,7 +225,7 @@ export default function App() {
         {page === "dashboard" && <div>
           <h2>Tableau de bord {isChef ? "- " + (bureaux.find(b => b.id == admin.bureau_id)?.nom || "") : ""}</h2>
           <div style={{ display: "flex", gap: 15 }}>
-            <Card titre="Électeurs" val={electeursVisibles.length} /> <Card titre="Bureaux" val={bureauxVisibles.length} /> <Card titre="Candidats" val={candidats.length} /> <Card titre="Votes" val={votes.reduce((a, v) => a + parseInt(v.voix), 0)} />
+            <Card titre="Électeurs" val={electeursVisibles.length} /> <Card titre="Bureaux" val={bureauxVisibles.length} /> <Card titre="Candidats" val={candidats.length} /> <Card titre="Votes" val={totalVotes} />
           </div>
           <h3>Derniers électeurs {isChef ? "de mon bureau" : ""}</h3>
           {electeursVisibles.slice(0, 5).map(e => <div key={e.id} style={row}>👤 {e.prenom} {e.nom} - Acte: {e.acteNaissance} - {e.a_vote == 1 ? "✅ A voté" : "⏳ Pas encore"}</div>)}
@@ -233,7 +257,7 @@ export default function App() {
             <input placeholder="Nom Bureau ex: Goz Beïda Centre" value={bureauForm.nom} onChange={e => setBureauForm({ ...bureauForm, nom: e.target.value })} style={inp} />
             <input placeholder="Département" value={bureauForm.departement} onChange={e => setBureauForm({ ...bureauForm, departement: e.target.value })} style={inp} />
             <input placeholder="Chef Bureau" value={bureauForm.chef_bureau} onChange={e => setBureauForm({ ...bureauForm, chef_bureau: e.target.value })} style={inp} />
-            <button onClick={async () => { await fetch(`${API}/bureaux.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bureauForm) }); loadAll(); }} style={btn}>+ Ajouter Bureau</button>
+            <button onClick={() => { setBureaux([...bureaux, { id: nid(), ...bureauForm }]); setBureauForm({ nom: "", region: "Sila", departement: "", chef_bureau: "", adresse: "" }); }} style={btn}>+ Ajouter Bureau</button>
           </div>
           {bureaux.map(b => <div key={b.id} style={{ ...row, display: "flex", justifyContent: "space-between" }}><span>🏛️ {b.nom} - {b.departement} - Chef: {b.chef_bureau}</span><button onClick={() => supprimerBureau(b.id)}>🗑️</button></div>)}
         </div>}
@@ -245,7 +269,7 @@ export default function App() {
             <input placeholder="Prénom" value={candForm.prenom} onChange={e => setCandForm({ ...candForm, prenom: e.target.value })} style={inp} />
             <input placeholder="Parti ex: MPS" value={candForm.parti} onChange={e => setCandForm({ ...candForm, parti: e.target.value })} style={inp} />
             <input placeholder="Programme" value={candForm.programme} onChange={e => setCandForm({ ...candForm, programme: e.target.value })} style={inp} />
-            <button onClick={async () => { await fetch(`${API}/candidats.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(candForm) }); loadAll(); }} style={btn}>+ Ajouter Candidat</button>
+            <button onClick={() => { setCandidats([...candidats, { id: nid(), ...candForm }]); setCandForm({ nom: "", prenom: "", parti: "", programme: "" }); }} style={btn}>+ Ajouter Candidat</button>
           </div>
           {candidats.map(c => <div key={c.id} style={{ ...row, display: "flex", justifyContent: "space-between" }}><span>🧑 {c.prenom} {c.nom} - {c.parti} - {c.programme}</span><button onClick={() => supprimerCandidat(c.id)}>🗑️</button></div>)}
         </div>}
@@ -254,7 +278,7 @@ export default function App() {
           {!isSuperAdmin && <p style={{ color: "red", fontWeight: "bold" }}>Seul le Super Admin peut voir cette page</p>}
           {isSuperAdmin && <>
             <h2>👥 Administrateurs - Créer un Chef de Bureau</h2>
-            {bureaux.length === 0 && <p style={{ background: "#fef3c7", padding: 10, borderRadius: 8 }}>⚠️ Aucun bureau trouvé ! Va d'abord dans <b>Bureaux</b> et crée un bureau, sinon tu ne pourras pas choisir de bureau ici.</p>}
+            {bureaux.length === 0 && <p style={{ background: "#fef3c7", padding: 10, borderRadius: 8 }}>⚠️ Aucun bureau trouvé ! Va d'abord dans <b>Bureaux</b> et crée un bureau.</p>}
             <div style={box}>
               <input placeholder="Nom du chef ex: Chef Goz Beïda" value={adminForm.nom} onChange={e => setAdminForm({ ...adminForm, nom: e.target.value })} style={inp} />
               <input placeholder="Email ex: chef.gozbeida@tchad.td" value={adminForm.email} onChange={e => setAdminForm({ ...adminForm, email: e.target.value })} style={inp} />
@@ -277,7 +301,7 @@ export default function App() {
           <div style={box}>
             <input placeholder="Titre ex: Législatives 2026" value={elecForm.titre} onChange={e => setElecForm({ ...elecForm, titre: e.target.value })} style={inp} />
             <input type="date" value={elecForm.date_election} onChange={e => setElecForm({ ...elecForm, date_election: e.target.value })} style={inp} />
-            <button onClick={async () => { await fetch(`${API}/elections.php`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(elecForm) }); loadAll(); }} style={btn}>+ Créer Élection</button>
+            <button onClick={() => { setElections([...elections, { id: nid(), ...elecForm, statut: "en_cours" }]); setElecForm({ titre: "", type: "Législative", date_election: "" }); }} style={btn}>+ Créer Élection</button>
           </div>
           {elections.map(el => <div key={el.id} style={row}>📅 {el.titre} - {el.date_election} - {el.statut}</div>)}
         </div>}
@@ -285,13 +309,13 @@ export default function App() {
         {page === "resultats" && <div>
           <h2>📊 Résultats {isChef ? "de mon bureau" : "en direct - Tout le Tchad"}</h2>
           {candidats.map(c => {
-            const voix = votes.find(v => v.candidat_id == c.id)?.voix || 0;
-            const total = votes.reduce((a, v) => a + parseInt(v.voix), 0) || 1;
+            const voix = voixPour(c.id);
+            const total = totalVotes || 1;
             return <div key={c.id} style={row}><b>{c.prenom} {c.nom} ({c.parti})</b> : {voix} voix - {Math.round(voix / total * 100)}%
               <div style={{ background: "#ddd", height: 12, borderRadius: 6, marginTop: 5 }}><div style={{ width: `${voix / total * 100}%`, background: "green", height: 12, borderRadius: 6 }} /></div>
             </div>
           })}
-          <p>Total votes : {votes.reduce((a, v) => a + parseInt(v.voix), 0)}</p>
+          <p>Total votes : {totalVotes}</p>
         </div>}
       </div>
     </div>
